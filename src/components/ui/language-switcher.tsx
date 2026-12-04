@@ -12,23 +12,32 @@ export function LanguageSwitcher({ currentLocale }: { currentLocale: Locale }) {
 
   const toggleLocale = () => {
     const nextLocale = currentLocale === "es" ? "en" : "es";
-    document.cookie = `NEXT_LOCALE=${nextLocale}; path=/; max-age=31536000; SameSite=Lax`;
+    const secureFlag =
+      typeof window !== "undefined" && window.location.protocol === "https:"
+        ? "; Secure"
+        : "";
+    document.cookie = `NEXT_LOCALE=${nextLocale}; path=/; max-age=31536000; SameSite=Lax${secureFlag}`;
     startTransition(() => {
       router.refresh();
     });
   };
 
+  const label = currentLocale.toUpperCase();
+  const ariaLabel =
+    currentLocale === "es"
+      ? `${label} — Cambiar a inglés`
+      : `${label} — Switch to Spanish`;
+
   return (
     <button
+      type="button"
       onClick={toggleLocale}
       disabled={isPending}
-      className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-50 hover:text-zinc-950 disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-900 dark:hover:text-zinc-50"
-      aria-label={
-        currentLocale === "es" ? "Cambiar a inglés" : "Switch to Spanish"
-      }
+      className="border-border bg-card text-foreground hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring focus-visible:ring-offset-background inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium shadow-xs transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60"
+      aria-label={ariaLabel}
     >
       <Globe className="size-3.5" aria-hidden="true" />
-      <span>{currentLocale.toUpperCase()}</span>
+      <span>{label}</span>
     </button>
   );
 }

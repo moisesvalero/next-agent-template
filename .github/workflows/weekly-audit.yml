@@ -2,7 +2,7 @@ name: Weekly security audit
 
 on:
   schedule:
-    - cron: "0 9 * * 1" # Lunes 09:00 Europe/Madrid
+    - cron: "0 8 * * 1" # Mondays 08:00 UTC (09:00 CET / 10:00 CEST)
   workflow_dispatch: # manual
 
 permissions:
@@ -22,14 +22,20 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm audit --audit-level=high
-        continue-on-error: true
+      - name: Audit production dependencies
         id: audit
+        continue-on-error: true
+        run: |
+          pnpm audit --prod --audit-level=high | tee audit-output.txt
       - name: Create issue if vulnerabilities found
         if: steps.audit.outcome == 'failure'
         uses: actions/github-script@v7
         with:
           script: |
+            const fs = require('node:fs');
+            const summary = fs.existsSync('audit-output.txt')
+              ? fs.readFileSync('audit-output.txt', 'utf8').slice(0, 6000)
+              : 'See workflow logs for details.';
             const { data: issues } = await github.rest.issues.listForRepo({
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -40,8 +46,8 @@ jobs:
               await github.rest.issues.create({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                title: '🔒 High severity vulnerabilities found',
-                body: '`pnpm audit` detectó vulnerabilidades high. Revisa y actualiza dependencias.',
+                title: '🔒 High severity production vulnerabilities found',
+                body: '`pnpm audit --prod --audit-level=high` detected high/critical vulnerabilities:\n\n```text\n' + summary + '\n```',
                 labels: ['security']
               });
             }

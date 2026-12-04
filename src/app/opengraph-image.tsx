@@ -34,28 +34,29 @@ export default function Image() {
             textTransform: "uppercase",
           }}
         >
-          Plantilla Next.js
+          Next.js 16 · AI Agent Template
         </div>
         <div
           style={{
-            fontSize: "86px",
+            fontSize: "82px",
             fontWeight: 800,
             letterSpacing: "-0.02em",
-            lineHeight: 0.95,
-            maxWidth: "900px",
+            lineHeight: 0.98,
+            maxWidth: "960px",
           }}
         >
-          Webs con agentes desde el minuto uno.
+          Production-ready web apps from day one.
         </div>
         <div
           style={{
             color: "#4b4b45",
-            fontSize: "34px",
+            fontSize: "32px",
             lineHeight: 1.3,
-            maxWidth: "820px",
+            maxWidth: "900px",
           }}
         >
-          SEO, shadcn, Supabase, Sanity, tests y CI preparados.
+          Better Auth, Prisma 7, Polar & Stripe, Tailwind v4, Oxlint, Vitest and
+          SEO/AEO ready.
         </div>
       </div>
     </div>,

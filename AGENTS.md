@@ -63,8 +63,10 @@ If a check cannot be executed, explain why and state the associated risks.
 ## Basic Security
 
 - Never commit secrets or API keys. Use `.env.local` for local secrets and `.env.example` as a public contract.
-- Validate all environment variables through `src/lib/env.ts`.
-- Keep `robots.ts`, `sitemap.ts`, `manifest.ts`, `opengraph-image.tsx`, `llms.txt`, and JSON-LD structured data in sync with the actual project content.
+- Validate all environment variables through `src/lib/env.ts` (server) and `src/lib/env-public.ts` (public/client).
+- Guard server-only modules (DB, auth server, payment config/credits, HMAC tokens, server env) with `import "server-only"`.
+- Keep `robots.ts`, `sitemap.ts`, `manifest.ts`, `icon.tsx`, `opengraph-image.tsx`, `llms.txt`, and JSON-LD structured data in sync with the actual project content.
+- Keep `prisma.config.ts` aligned with `prisma/schema.prisma` for Prisma 7 CLI workflows.
 - Do not change security headers in `next.config.ts` unless there is a clear and justified reason.
 - Avoid `dangerouslySetInnerHTML`. If strictly necessary, document the HTML source and sanitize it properly.
 - Do not add new dependencies without justifying their usage in the final summary or README.

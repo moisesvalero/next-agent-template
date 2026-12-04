@@ -8,17 +8,19 @@
 ## Security Prohibitions (NON-NEGOTIABLE)
 
 - ❌ **NEVER** log or expose API secret keys (`POLAR_ACCESS_TOKEN`, `STRIPE_SECRET_KEY`).
-- ❌ **NEVER** trust payment amounts, tier names, or credit packages sent from client requests.
+- ❌ **NEVER** import `@/lib/payments/config` or `@/lib/payments/credits` into Client Components (`"use client"`). Use `@/lib/payments/catalog` for public pack definitions.
+- ❌ **NEVER** trust payment amounts, tier names, or credit counts sent from client requests or webhook metadata — always resolve credits from `@/lib/payments/catalog`.
 - ❌ **NEVER** process webhooks without cryptographic signature verification:
-  - Polar: Standard Webhooks signature verification headers.
-  - Stripe: `stripe.webhooks.constructEvent(body, signature, secret)`.
+  - Polar: `validateEvent` from `@polar-sh/sdk/webhooks` (Standard Webhooks signature verification).
+  - Stripe: `verifyStripeWebhookSignature` from `@/lib/payments/stripe-signature` (HMAC-SHA256 with replay-window validation).
 - ❌ **NEVER** deduct or grant credits client-side.
-- ❌ **NEVER** allow negative credit balances.
-- ✅ **ALWAYS** use atomic transactions (`prisma.$transaction`) for credit modifications to avoid race conditions.
+- ❌ **NEVER** allow negative credit balances or non-idempotent webhook processing.
+- ✅ **ALWAYS** use atomic conditional updates and `recordPurchaseAndAddCredits` inside `prisma.$transaction` to prevent race conditions and duplicate grants.
 
 ## Barrel Files Prohibition
 
 - ❌ **NEVER** create `index.ts` barrel files in this directory. Import directly from specific files:
+  - `@/lib/payments/catalog`
   - `@/lib/payments/config`
-  - `@/lib/payments/service`
   - `@/lib/payments/credits`
+  - `@/lib/payments/stripe-signature`

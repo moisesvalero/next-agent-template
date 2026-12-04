@@ -1,3 +1,6 @@
+import "server-only";
+
+import type { PaymentProvider, Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db/client";
 
 export interface ConsumeCreditsParams {
@@ -15,6 +18,43 @@ export interface AddCreditsParams {
   metadata?: Record<string, unknown>;
 }
 
+export interface RecordPurchaseAndAddCreditsParams {
+  userId: string;
+  provider: PaymentProvider;
+  paymentIntentId: string;
+  productId: string;
+  priceId: string;
+  amountInCents: number;
+  currency?: string;
+  credits: number;
+  description: string;
+  metadata?: Record<string, unknown>;
+}
+
+function assertPositiveInteger(amount: number, fieldName = "Credit amount") {
+  if (!Number.isSafeInteger(amount) || amount <= 0) {
+    throw new Error(`${fieldName} must be a positive integer`);
+  }
+}
+
+function serializeMetadata(
+  metadata?: Record<string, unknown>,
+): Prisma.InputJsonValue | undefined {
+  if (!metadata) {
+    return undefined;
+  }
+  return JSON.parse(JSON.stringify(metadata)) as Prisma.InputJsonValue;
+}
+
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "P2002"
+  );
+}
+
 export async function getCreditBalance(userId: string): Promise<number> {
   const record = await db.creditBalance.findUnique({
     where: { userId },
@@ -30,36 +70,28 @@ export async function addCredits({
   type = "PURCHASE",
   metadata,
 }: AddCreditsParams) {
-  if (amount <= 0) {
-    throw new Error("Credit amount must be greater than zero");
-  }
+  assertPositiveInteger(amount);
 
   return db.$transaction(async (tx) => {
-    let creditBalance = await tx.creditBalance.findUnique({
+    const isPurchase = type === "PURCHASE";
+
+    // Atomic row-level increment avoids lost updates under concurrent writes.
+    const creditBalance = await tx.creditBalance.upsert({
       where: { userId },
+      create: {
+        userId,
+        balance: amount,
+        totalPurchased: isPurchase ? amount : 0,
+        totalConsumed: 0,
+      },
+      update: {
+        balance: { increment: amount },
+        ...(isPurchase ? { totalPurchased: { increment: amount } } : {}),
+      },
     });
 
-    const balanceBefore = creditBalance ? creditBalance.balance : 0;
-    const balanceAfter = balanceBefore + amount;
-
-    if (!creditBalance) {
-      creditBalance = await tx.creditBalance.create({
-        data: {
-          userId,
-          balance: balanceAfter,
-          totalPurchased: amount,
-          totalConsumed: 0,
-        },
-      });
-    } else {
-      creditBalance = await tx.creditBalance.update({
-        where: { userId },
-        data: {
-          balance: balanceAfter,
-          totalPurchased: { increment: amount },
-        },
-      });
-    }
+    const balanceAfter = creditBalance.balance;
+    const balanceBefore = balanceAfter - amount;
 
     await tx.creditTransaction.create({
       data: {
@@ -69,7 +101,7 @@ export async function addCredits({
         balanceBefore,
         balanceAfter,
         description,
-        metadata: metadata ? JSON.parse(JSON.stringify(metadata)) : undefined,
+        metadata: serializeMetadata(metadata),
       },
     });
 
@@ -87,34 +119,39 @@ export async function consumeCredits({
   balance: number;
   error?: string;
 }> {
-  if (amount <= 0) {
-    throw new Error("Credit amount must be greater than zero");
-  }
+  assertPositiveInteger(amount);
 
   return db.$transaction(async (tx) => {
-    const creditBalance = await tx.creditBalance.findUnique({
-      where: { userId },
+    // Conditional atomic UPDATE prevents TOCTOU double-spend and negative balances.
+    const updatedCount = await tx.creditBalance.updateMany({
+      where: {
+        userId,
+        balance: { gte: amount },
+      },
+      data: {
+        balance: { decrement: amount },
+        totalConsumed: { increment: amount },
+      },
     });
 
-    const balanceBefore = creditBalance ? creditBalance.balance : 0;
-
-    if (balanceBefore < amount) {
+    if (updatedCount.count === 0) {
+      const current = await tx.creditBalance.findUnique({
+        where: { userId },
+      });
       return {
         success: false,
-        balance: balanceBefore,
+        balance: current ? current.balance : 0,
         error: "Insufficient credits",
       };
     }
 
-    const balanceAfter = balanceBefore - amount;
-
-    const updated = await tx.creditBalance.update({
+    // Row lock from updateMany is held until transaction commit, so balance is exact.
+    const updated = await tx.creditBalance.findUniqueOrThrow({
       where: { userId },
-      data: {
-        balance: balanceAfter,
-        totalConsumed: { increment: amount },
-      },
     });
+
+    const balanceAfter = updated.balance;
+    const balanceBefore = balanceAfter + amount;
 
     await tx.creditTransaction.create({
       data: {
@@ -124,7 +161,7 @@ export async function consumeCredits({
         balanceBefore,
         balanceAfter,
         description,
-        metadata: metadata ? JSON.parse(JSON.stringify(metadata)) : undefined,
+        metadata: serializeMetadata(metadata),
       },
     });
 
@@ -133,4 +170,96 @@ export async function consumeCredits({
       balance: balanceAfter,
     };
   });
+}
+
+export async function recordPurchaseAndAddCredits({
+  userId,
+  provider,
+  paymentIntentId,
+  productId,
+  priceId,
+  amountInCents,
+  currency = "usd",
+  credits,
+  description,
+  metadata,
+}: RecordPurchaseAndAddCreditsParams): Promise<
+  | { duplicate: true; purchaseId: null; balance: null }
+  | { duplicate: false; purchaseId: string; balance: number }
+> {
+  assertPositiveInteger(credits, "Credits");
+  if (!Number.isSafeInteger(amountInCents) || amountInCents < 0) {
+    throw new Error("Purchase amount must be a non-negative integer");
+  }
+
+  let purchaseCreated = false;
+
+  try {
+    return await db.$transaction(async (tx) => {
+      const purchase = await tx.purchase.create({
+        data: {
+          userId,
+          provider,
+          paymentIntentId,
+          productId,
+          priceId,
+          amount: amountInCents,
+          currency: currency.toLowerCase(),
+          status: "COMPLETED",
+          metadata: serializeMetadata(metadata),
+        },
+      });
+      purchaseCreated = true;
+
+      const creditBalance = await tx.creditBalance.upsert({
+        where: { userId },
+        create: {
+          userId,
+          balance: credits,
+          totalPurchased: credits,
+          totalConsumed: 0,
+        },
+        update: {
+          balance: { increment: credits },
+          totalPurchased: { increment: credits },
+        },
+      });
+
+      const balanceAfter = creditBalance.balance;
+      const balanceBefore = balanceAfter - credits;
+
+      await tx.creditTransaction.create({
+        data: {
+          balanceId: creditBalance.id,
+          type: "PURCHASE",
+          amount: credits,
+          balanceBefore,
+          balanceAfter,
+          description,
+          metadata: serializeMetadata({
+            ...metadata,
+            purchaseId: purchase.id,
+            provider,
+            paymentIntentId,
+          }),
+        },
+      });
+
+      return {
+        duplicate: false as const,
+        purchaseId: purchase.id,
+        balance: balanceAfter,
+      };
+    });
+  } catch (error) {
+    // Only treat P2002 as an idempotent duplicate when it occurred on Purchase creation.
+    if (!purchaseCreated && isUniqueConstraintError(error)) {
+      return {
+        duplicate: true,
+        purchaseId: null,
+        balance: null,
+      };
+    }
+    throw error;
+  }
 }

@@ -12,12 +12,15 @@ vi.mock("next/navigation", () => ({
 }));
 
 describe("LanguageSwitcher", () => {
-  it("renders the current locale in uppercase and sets appropriate aria-label for Spanish", async () => {
+  it("renders uppercase locale with WCAG Label-in-Name aria-label for Spanish", async () => {
     const user = userEvent.setup();
     render(<LanguageSwitcher currentLocale="es" />);
 
-    const button = screen.getByRole("button", { name: "Cambiar a inglés" });
+    const button = screen.getByRole("button", {
+      name: "ES — Cambiar a inglés",
+    });
     expect(button).toBeInTheDocument();
+    expect(button).toHaveAttribute("type", "button");
     expect(button).toHaveTextContent("ES");
 
     await user.click(button);
@@ -25,11 +28,13 @@ describe("LanguageSwitcher", () => {
     expect(mockRefresh).toHaveBeenCalled();
   });
 
-  it("sets appropriate aria-label when current locale is English", async () => {
+  it("renders uppercase locale with WCAG Label-in-Name aria-label for English", async () => {
     const user = userEvent.setup();
     render(<LanguageSwitcher currentLocale="en" />);
 
-    const button = screen.getByRole("button", { name: "Switch to Spanish" });
+    const button = screen.getByRole("button", {
+      name: "EN — Switch to Spanish",
+    });
     expect(button).toBeInTheDocument();
     expect(button).toHaveTextContent("EN");
 

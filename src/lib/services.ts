@@ -1,4 +1,6 @@
-import { env } from "./env";
+import "server-only";
+
+import { env, type ServerEnv } from "@/lib/env";
 
 export type OptionalServiceConfig =
   | {
@@ -12,8 +14,13 @@ export type OptionalServiceConfig =
       reason: string;
     };
 
-export function getSupabaseConfig(): OptionalServiceConfig {
-  if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+export function getSupabaseConfig(
+  source: ServerEnv = env,
+): OptionalServiceConfig {
+  if (
+    !source.NEXT_PUBLIC_SUPABASE_URL ||
+    !source.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  ) {
     return {
       enabled: false,
       reason:
@@ -23,12 +30,17 @@ export function getSupabaseConfig(): OptionalServiceConfig {
 
   return {
     enabled: true,
-    url: env.NEXT_PUBLIC_SUPABASE_URL,
+    url: source.NEXT_PUBLIC_SUPABASE_URL,
   };
 }
 
-export function getSanityConfig(): OptionalServiceConfig {
-  if (!env.NEXT_PUBLIC_SANITY_PROJECT_ID || !env.NEXT_PUBLIC_SANITY_DATASET) {
+export function getSanityConfig(
+  source: ServerEnv = env,
+): OptionalServiceConfig {
+  if (
+    !source.NEXT_PUBLIC_SANITY_PROJECT_ID ||
+    !source.NEXT_PUBLIC_SANITY_DATASET
+  ) {
     return {
       enabled: false,
       reason:
@@ -38,29 +50,40 @@ export function getSanityConfig(): OptionalServiceConfig {
 
   return {
     enabled: true,
-    projectId: env.NEXT_PUBLIC_SANITY_PROJECT_ID,
-    dataset: env.NEXT_PUBLIC_SANITY_DATASET,
+    projectId: source.NEXT_PUBLIC_SANITY_PROJECT_ID,
+    dataset: source.NEXT_PUBLIC_SANITY_DATASET,
   };
 }
 
-export function getBetterAuthConfig(): OptionalServiceConfig {
-  if (!env.DATABASE_URL || !env.BETTER_AUTH_SECRET) {
+export function getBetterAuthConfig(
+  source: ServerEnv = env,
+): OptionalServiceConfig {
+  if (!source.DATABASE_URL || !source.BETTER_AUTH_SECRET) {
     return {
       enabled: false,
       reason: "Missing DATABASE_URL or BETTER_AUTH_SECRET",
     };
   }
 
+  if (source.BETTER_AUTH_SECRET.length < 32) {
+    return {
+      enabled: false,
+      reason: "BETTER_AUTH_SECRET must be at least 32 characters",
+    };
+  }
+
   return {
     enabled: true,
-    url: env.BETTER_AUTH_URL || env.NEXT_PUBLIC_APP_URL,
+    url: source.BETTER_AUTH_URL ?? source.NEXT_PUBLIC_APP_URL,
   };
 }
 
-export function getPaymentConfig(): OptionalServiceConfig {
-  const provider = env.PAYMENT_PROVIDER;
+export function getPaymentConfig(
+  source: ServerEnv = env,
+): OptionalServiceConfig {
+  const provider = source.PAYMENT_PROVIDER;
   if (provider === "polar") {
-    if (!env.POLAR_ACCESS_TOKEN) {
+    if (!source.POLAR_ACCESS_TOKEN) {
       return {
         enabled: false,
         reason: "Missing POLAR_ACCESS_TOKEN",
@@ -68,11 +91,11 @@ export function getPaymentConfig(): OptionalServiceConfig {
     }
     return {
       enabled: true,
-      url: env.POLAR_SERVER,
+      url: source.POLAR_SERVER,
     };
   }
 
-  if (!env.STRIPE_SECRET_KEY) {
+  if (!source.STRIPE_SECRET_KEY) {
     return {
       enabled: false,
       reason: "Missing STRIPE_SECRET_KEY",

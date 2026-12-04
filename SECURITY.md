@@ -11,6 +11,7 @@ Open a private GitHub security advisory when the repository is used as a real pr
 ## Defaults
 
 - Keep secrets in `.env.local`, never in Git.
-- Validate new environment variables in `src/lib/env.ts`.
-- Run `pnpm run verify` before shipping changes.
-- Keep `pnpm audit --audit-level=high` green.
+- Validate all environment variables in `src/lib/env.ts` (server) and `src/lib/env-public.ts` (public).
+- Guard server-only modules with `import "server-only"`.
+- Never process payment webhooks without cryptographic signature verification and idempotency.
+- Run `pnpm run verify` and `pnpm run audit:prod` before shipping changes.

@@ -1,3 +1,5 @@
+import "server-only";
+
 import { createClient } from "@sanity/client";
 
 import { env } from "@/lib/env";
@@ -15,7 +17,7 @@ export function createSanityClient() {
     projectId: env.NEXT_PUBLIC_SANITY_PROJECT_ID,
     dataset: env.NEXT_PUBLIC_SANITY_DATASET,
     apiVersion: sanityApiVersion,
-    useCdn: process.env.NODE_ENV === "production",
+    useCdn: process.env.NODE_ENV === "production" && !env.SANITY_API_READ_TOKEN,
     token: env.SANITY_API_READ_TOKEN,
   });
 }

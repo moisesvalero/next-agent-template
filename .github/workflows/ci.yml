@@ -26,8 +26,5 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: Generate Prisma Client
-        run: pnpm exec prisma generate
-
-      - name: Verify
-        run: pnpm run verify
+      - name: Verify Release Gates
+        run: pnpm run verify:release

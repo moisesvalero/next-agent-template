@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 
 import { siteConfig } from "@/config/site";
+import type { Locale } from "@/lib/locale";
+
+const OG_LOCALES: Record<Locale, string> = {
+  es: "es_ES",
+  en: "en_US",
+};
 
 type PageMetadataInput = {
   title?: string;
@@ -8,6 +14,7 @@ type PageMetadataInput = {
   path?: string;
   image?: string;
   noIndex?: boolean;
+  locale?: Locale;
 };
 
 function absoluteUrl(path = "/") {
@@ -20,9 +27,11 @@ export function createPageMetadata({
   path = "/",
   image = "/opengraph-image",
   noIndex = false,
+  locale,
 }: PageMetadataInput = {}): Metadata {
   const url = absoluteUrl(path);
   const imageUrl = absoluteUrl(image);
+  const ogLocale = locale ? OG_LOCALES[locale] : siteConfig.locale;
 
   return {
     title,
@@ -40,7 +49,7 @@ export function createPageMetadata({
       description,
       url,
       siteName: siteConfig.name,
-      locale: siteConfig.locale,
+      locale: ogLocale,
       type: "website",
       images: [
         {
@@ -61,19 +70,14 @@ export function createPageMetadata({
   };
 }
 
-export function createWebsiteJsonLd() {
+export function createWebsiteJsonLd(locale: Locale = "es") {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: siteConfig.name,
     url: siteConfig.url,
     description: siteConfig.description,
-    inLanguage: "es",
-    potentialAction: {
-      "@type": "SearchAction",
-      target: `${siteConfig.url}/search?q={search_term_string}`,
-      "query-input": "required name=search_term_string",
-    },
+    inLanguage: locale,
   };
 }
 

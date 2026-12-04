@@ -1,8 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+
 import { siteConfig } from "@/config/site";
 import { getRequestLocale } from "@/lib/locale";
 import { createPageMetadata } from "@/lib/seo";
+import { getRequestTheme } from "@/lib/theme";
 
 import "./globals.css";
 
@@ -25,17 +27,31 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
 };
 
+export async function generateViewport(): Promise<Viewport> {
+  const theme = await getRequestTheme();
+  const colorScheme =
+    theme === "dark" ? "dark" : theme === "light" ? "light" : "light dark";
+
+  return {
+    colorScheme,
+  };
+}
+
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const locale = await getRequestLocale();
+  const [locale, theme] = await Promise.all([
+    getRequestLocale(),
+    getRequestTheme(),
+  ]);
+  const themeClass = theme === "system" ? "" : theme;
 
   return (
     <html
       lang={locale}
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${themeClass} h-full antialiased`.trim()}
     >
       <body className="flex min-h-full flex-col">{children}</body>
     </html>

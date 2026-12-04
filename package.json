@@ -5,7 +5,7 @@
   "packageManager": "pnpm@10.24.0",
   "scripts": {
     "dev": "next dev",
-    "build": "DATABASE_URL=${DATABASE_URL:-postgresql://postgres:password@localhost:5432/next_agent_db} prisma generate && next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "oxlint .",
     "lint:fix": "oxlint . --fix",
@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "audit": "pnpm audit --audit-level high",
+    "audit:prod": "pnpm audit --prod --audit-level high",
     "agent:skills": "pnpm dlx autoskills",
     "agent:impeccable": "pnpm dlx impeccable skills install",
     "design:audit": "pnpm dlx -p impeccable@latest impeccable critique",
@@ -29,28 +30,30 @@
     "verify": "pnpm run lint && pnpm run knip && pnpm run check && pnpm run format:check && pnpm test && pnpm run build",
     "verify:release": "node --experimental-strip-types scripts/verify-release.ts",
     "precommit": "lint-staged && pnpm run check && pnpm run test",
+    "postinstall": "prisma generate",
     "prepare": "husky"
   },
   "dependencies": {
     "@polar-sh/better-auth": "^1.8.4",
     "@polar-sh/sdk": "^0.49.0",
-    "@prisma/adapter-pg": "^7.10.0",
-    "@prisma/client": "^7.10.0",
+    "@prisma/adapter-pg": "7.10.0",
+    "@prisma/client": "7.10.0",
     "@radix-ui/react-slot": "^1.2.4",
     "@sanity/client": "^7.22.1",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.106.2",
-    "better-auth": "^1.7.6",
+    "better-auth": "^1.7.29",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "groq": "^5.27.0",
     "lucide-react": "^1.16.0",
-    "next": "16.3.6",
+    "next": "^16.5.0",
     "pg": "^8.23.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "server-only": "^0.0.1",
     "tailwind-merge": "^3.6.0",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -72,7 +75,8 @@
     "prisma": "7.10.0",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "^4.1.7"
+    "vite": "^8.4.1",
+    "vitest": "^4.1.12"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx}": [
@@ -85,9 +89,15 @@
   },
   "pnpm": {
     "overrides": {
-      "postcss": "^8.5.28",
+      "cross-spawn": "^7.1.2",
+      "deepmerge-ts": "^8.0.0",
+      "effect": "^3.22.6",
+      "lodash": "^4.18.0",
+      "mysql2": "^3.23.1",
       "nanoid": "^3.3.18",
-      "undici": "^7.29.0"
+      "postcss": "^8.5.28",
+      "source-map-js": "^1.2.2",
+      "undici": "^7.30.3"
     }
   }
 }

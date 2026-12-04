@@ -1,3 +1,6 @@
+import "server-only";
+
+import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db/client";
 
 export interface RecordAuditLogParams {
@@ -8,6 +11,20 @@ export interface RecordAuditLogParams {
   metadata?: Record<string, unknown>;
   ipAddress?: string;
   userAgent?: string;
+}
+
+function serializeMetadata(
+  metadata?: Record<string, unknown>,
+): Prisma.InputJsonValue | undefined {
+  if (!metadata) {
+    return undefined;
+  }
+
+  try {
+    return JSON.parse(JSON.stringify(metadata)) as Prisma.InputJsonValue;
+  } catch {
+    return { serializationError: true };
+  }
 }
 
 export async function recordAuditLog({
@@ -26,7 +43,7 @@ export async function recordAuditLog({
         action,
         entity,
         entityId,
-        metadata: metadata ? JSON.parse(JSON.stringify(metadata)) : undefined,
+        metadata: serializeMetadata(metadata),
         ipAddress,
         userAgent,
       },

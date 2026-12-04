@@ -38,7 +38,7 @@ Most starter templates are built solely for human developers, ignoring how LLMs 
 - **Sub-10ms Feedback Loop**: Powered by **Oxlint** in Rust. Agents get instant linter feedback in milliseconds instead of waiting for heavy legacy tooling.
 - **Strict Quality Gates**: `pnpm run verify` and `pnpm run verify:release` provide agents with clear automated verification to self-audit their work before declaring a task complete.
 - **Agent Skill Integrations**: Built-in scripts for `autoskills` and `impeccable` to install domain-specific workflows and design auditing directly in the agent workspace.
-- **AEO Native (AI Engine Optimization)**: Ships with `llms.txt`, machine-readable Markdown twins, and search metadata so external AI models can discover and reason about your site.
+- **AEO Native (AI Engine Optimization)**: Ships with `/llms.txt`, JSON-LD structured data, and dynamic Open Graph metadata so search engines and AI models can discover and reason about your site.
 - **Zero-Bloat Boot**: Clones and boots in seconds without forcing local databases or Docker containers. Full-stack modules (Better Auth, Prisma 7, Polar/Stripe) are completely decoupled and opt-in.
 
 ---
@@ -81,7 +81,7 @@ Then open `http://localhost:3000` in your browser. The app runs immediately in *
 
 1. Clone this template for any new web project.
 2. Open the project directory in your preferred AI-powered editor or terminal agent.
-3. Prompt your agent to read [AGENTS.md](file:///AGENTS.md) before making any code modifications.
+3. Prompt your agent to read [AGENTS.md](./AGENTS.md) before making any code modifications.
 4. Run `pnpm run agent:skills` to let `autoskills` detect your environment and install helpful agent skills.
 5. Before completing any task, always ask the agent to run `pnpm run verify` or `pnpm run verify:release`.
 
@@ -100,15 +100,16 @@ pnpm run format           # Format codebase using Prettier
 pnpm run format:check     # Check formatting compliance with Prettier
 pnpm test                 # Run unit tests using Vitest
 pnpm run test:watch       # Run unit tests in watch mode
-pnpm run audit            # Audit dependencies for high+ vulnerability alerts
+pnpm run audit            # Audit all dependencies for high+ vulnerability alerts
+pnpm run audit:prod       # Audit production dependencies for high+ vulnerability alerts
 pnpm run db:generate      # Generate Prisma client types
 pnpm run db:push          # Push schema changes to database
 pnpm run db:migrate       # Run Prisma migrations in development
 pnpm run db:studio        # Open Prisma Studio web visual database viewer
 pnpm run docker:up        # Start optional local PostgreSQL container
 pnpm run docker:down      # Stop local PostgreSQL container
-pnpm run verify           # Run lint, knip, typecheck, formatting check, tests, build, and audit
-pnpm run verify:release   # Run comprehensive release audit (agent rules size, AEO accessibility, build)
+pnpm run verify           # Run lint, knip, typecheck, formatting check, tests, and build
+pnpm run verify:release   # Run comprehensive release audit (agent rules size, Prisma config, AEO, verify)
 pnpm run agent:skills     # Run pnpm dlx autoskills to configure agent skills
 pnpm run agent:impeccable # Install the Impeccable skill in your workspace
 ```
@@ -152,13 +153,16 @@ Once installed, reload your AI coding tool and interact with Impeccable directly
 ## Directory Structure
 
 ```text
+prisma/            # Prisma 7 schema & migrations
+scripts/           # Automated release verification script
 src/
-  app/             # Routes, layouts, sitemap, robots, and global styles
-  components/      # Reusable components, UI, and SEO layouts
-  config/          # Global site configurations
-  lib/             # Utilities, env validators, SEO helpers, and Supabase integration
-  sanity/          # Sanity client configurations and queries
-  test/            # Testing environment configuration
+  app/             # App Router pages, API/webhook routes, error boundaries, SEO/AEO routes
+  components/      # Reusable UI primitives (Button, ThemeToggle, LanguageSwitcher) & SEO
+  config/          # Global site configuration
+  dictionaries/    # Localized UI copy (ES / EN)
+  lib/             # Env validation, Prisma DB client, Better Auth, Payments, Security, Supabase
+  sanity/          # Optional Sanity CMS client and GROQ queries
+  test/            # Vitest & jsdom setup
 ```
 
 ## SEO, AEO, and GEO
@@ -294,11 +298,13 @@ The system environment contract is defined in `src/lib/env.ts`. Add any new envi
 ## Out-of-the-box Security
 
 - `poweredByHeader` disabled in `next.config.ts`.
-- Basic security headers: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy`.
+- Security headers out of the box: `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy`.
 - HSTS enabled in production environments only.
+- Server-only boundary enforced via `import "server-only"` on DB, auth, payments, security, and private env modules.
+- Cryptographically verified and idempotent webhooks for Polar (`@polar-sh/sdk/webhooks`) and Stripe (HMAC-SHA256 with replay protection).
+- Rate limiting enabled on `/api/auth/[...all]` `POST` requests with reverse-proxy IP awareness (`TRUSTED_PROXY_HOPS`).
 - `.env*` files are strictly ignored by Git.
-- `pnpm audit --audit-level high` is run as part of the verification suite.
-- Dependabot configured for JavaScript dependencies and GitHub Actions.
+- Weekly production dependency audit workflow (`pnpm run audit:prod`) and Dependabot patch auto-merge.
 - Git pre-commit hooks configured with lint-staged, TypeScript type-checking, and Vitest.
 
 ## Creating a Project From This Template

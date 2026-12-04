@@ -7,27 +7,35 @@ import {
 } from "./seo";
 
 describe("seo helpers", () => {
-  it("creates canonical metadata from a relative path", () => {
+  it("creates canonical metadata with locale and robots directives", () => {
     const metadata = createPageMetadata({
-      title: "Contacto",
-      description: "Habla con el equipo.",
-      path: "/contacto",
+      title: "Contact",
+      description: "Reach out to the team.",
+      path: "/contact",
+      locale: "en",
+      noIndex: true,
     });
 
     expect(metadata.alternates?.canonical).toBe(
-      "https://next-agent-template.vercel.app/contacto",
+      "https://next-agent-template.vercel.app/contact",
     );
-    expect(metadata.openGraph?.url).toBe(
-      "https://next-agent-template.vercel.app/contacto",
-    );
+    expect(metadata.openGraph).toMatchObject({
+      url: "https://next-agent-template.vercel.app/contact",
+      locale: "en_US",
+    });
+    expect(metadata.robots).toEqual({
+      index: false,
+      follow: false,
+    });
   });
 
-  it("creates website json-ld with search action", () => {
-    expect(createWebsiteJsonLd().potentialAction).toMatchObject({
-      "@type": "SearchAction",
-      target:
-        "https://next-agent-template.vercel.app/search?q={search_term_string}",
+  it("creates website json-ld respecting locale without dead search action", () => {
+    const jsonLd = createWebsiteJsonLd("en");
+    expect(jsonLd).toMatchObject({
+      "@type": "WebSite",
+      inLanguage: "en",
     });
+    expect("potentialAction" in jsonLd).toBe(false);
   });
 
   it("creates software json-ld for answer engines", () => {

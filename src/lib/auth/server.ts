@@ -1,59 +1,103 @@
+import "server-only";
+
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { nextCookies } from "better-auth/next-js";
 import { admin, organization, twoFactor } from "better-auth/plugins";
 
 import { db } from "@/lib/db/client";
+import { env } from "@/lib/env";
 
-const BUILD_TIME_SECRET = "build-time-placeholder-secret-minimum-32-chars";
+const DEV_FALLBACK_SECRET = "dev-only-placeholder-secret-change-me-32-chars";
 
-function getAuthSecret(): string {
-  const secret = process.env.BETTER_AUTH_SECRET;
+function resolveAuthSecret(): string {
+  const secret = env.BETTER_AUTH_SECRET;
   if (secret && secret.length >= 32) {
     return secret;
   }
-  return BUILD_TIME_SECRET;
+
+  const isBuildPhase = process.env.NEXT_PHASE === "phase-production-build";
+  if (process.env.NODE_ENV === "production" && !isBuildPhase) {
+    throw new Error(
+      "BETTER_AUTH_SECRET must be configured with at least 32 characters in production.",
+    );
+  }
+
+  return DEV_FALLBACK_SECRET;
 }
 
-export const auth = betterAuth({
-  database: prismaAdapter(db, {
-    provider: "postgresql",
-  }),
-  secret: getAuthSecret(),
-  baseURL:
-    process.env.BETTER_AUTH_URL ||
-    process.env.NEXT_PUBLIC_APP_URL ||
-    "http://localhost:3000",
-  emailAndPassword: {
-    enabled: true,
-  },
-  socialProviders: {
-    github: {
-      clientId: process.env.GITHUB_CLIENT_ID || "",
-      clientSecret: process.env.GITHUB_CLIENT_SECRET || "",
-      enabled: Boolean(
-        process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET,
-      ),
+function createAuth() {
+  return betterAuth({
+    database: prismaAdapter(db, {
+      provider: "postgresql",
+    }),
+    secret: resolveAuthSecret(),
+    baseURL: env.BETTER_AUTH_URL ?? env.NEXT_PUBLIC_APP_URL,
+    emailAndPassword: {
+      enabled: true,
     },
-    google: {
-      clientId: process.env.GOOGLE_CLIENT_ID || "",
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
-      enabled: Boolean(
-        process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET,
-      ),
+    user: {
+      additionalFields: {
+        onboardingCompleted: {
+          type: "boolean",
+          required: false,
+          defaultValue: false,
+        },
+        scheduledDeletionAt: {
+          type: "date",
+          required: false,
+        },
+      },
     },
+    socialProviders: {
+      github: {
+        clientId: env.GITHUB_CLIENT_ID ?? "",
+        clientSecret: env.GITHUB_CLIENT_SECRET ?? "",
+        enabled: Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
+      },
+      google: {
+        clientId: env.GOOGLE_CLIENT_ID ?? "",
+        clientSecret: env.GOOGLE_CLIENT_SECRET ?? "",
+        enabled: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+      },
+    },
+    plugins: [
+      admin({
+        defaultRole: "user",
+      }),
+      organization({
+        allowUserToCreateOrganization: true,
+      }),
+      twoFactor({
+        issuer: "NextAgentTemplate",
+      }),
+      nextCookies(),
+    ],
+  });
+}
+
+type AuthInstance = ReturnType<typeof createAuth>;
+
+let cachedAuth: AuthInstance | undefined;
+
+function getAuth(): AuthInstance {
+  if (!cachedAuth) {
+    cachedAuth = createAuth();
+  }
+  return cachedAuth;
+}
+
+// Lazily initialized proxy so zero-bloat deployments without BETTER_AUTH_SECRET
+// can still import this module without throwing until auth is actually invoked.
+export const auth: AuthInstance = new Proxy({} as AuthInstance, {
+  get(_target, prop) {
+    const instance = getAuth();
+    const value = Reflect.get(instance, prop, instance);
+    return typeof value === "function" ? value.bind(instance) : value;
   },
-  plugins: [
-    admin({
-      defaultRole: "user",
-    }),
-    organization({
-      allowUserToCreateOrganization: true,
-    }),
-    twoFactor({
-      issuer: "NextAgentTemplate",
-    }),
-  ],
 });
 
-export type Session = typeof auth.$Infer.Session;
-export type User = typeof auth.$Infer.Session.user;
+/** @public */
+export type Session = AuthInstance["$Infer"]["Session"];
+/** @public */
+export type User = AuthInstance["$Infer"]["Session"]["user"];

@@ -9,23 +9,25 @@ ${siteConfig.description}
 
 ## Stack
 
-- Next.js App Router
-- React
-- TypeScript
-- Tailwind CSS
-- shadcn-style components
-- Supabase optional integration
-- Sanity optional integration
+- Next.js 16 App Router (Turbopack)
+- React 19 & Strict TypeScript
+- Tailwind CSS v4 & shadcn-style UI primitives
+- Better Auth (Admin, Organizations, TOTP 2FA)
+- Prisma 7 ORM (PostgreSQL adapter)
+- Polar.sh & Stripe billing with signed webhooks and atomic credit ledger
+- Optional Supabase & Sanity integrations
+- Oxlint, Knip, Prettier, and Vitest
 
 ## Useful paths
 
 - /: template homepage
-- /sitemap.xml: sitemap
+- /sitemap.xml: XML sitemap
 - /robots.txt: crawler policy
+- /manifest.webmanifest: web app manifest
 
 ## Repository
 
-https://github.com/moisesvalero/next-agent-template
+${siteConfig.repositoryUrl}
 `;
 
   return new Response(body, {

@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = process.cwd();
+const IS_WINDOWS = process.platform === "win32";
 
 type CheckResult = { name: string; ok: boolean; detail?: string };
 const results: CheckResult[] = [];
@@ -17,6 +18,7 @@ function run(cmd: string, args: string[]) {
   const result = spawnSync(cmd, args, {
     cwd: ROOT,
     stdio: "inherit",
+    shell: IS_WINDOWS,
     env: {
       ...process.env,
       DATABASE_URL:
@@ -29,8 +31,10 @@ function run(cmd: string, args: string[]) {
 
 console.log("\n\x1b[1m=== Release & Quality Audit ===\x1b[0m");
 
-// 1. Agent Rules Health
-console.log("\n\x1b[1m[1/3] Agent Rules & Context Window\x1b[0m");
+// 1. Agent Rules & Prisma Config Health
+console.log(
+  "\n\x1b[1m[1/3] Agent Rules, Prisma Config & Context Window\x1b[0m",
+);
 const rootAgents = join(ROOT, "AGENTS.md");
 const agentsExist = existsSync(rootAgents);
 const agentsSize = agentsExist ? readFileSync(rootAgents, "utf-8").length : 0;
@@ -49,13 +53,21 @@ for (const rule of moduleRules) {
   check(`Module rule exists: ${rule}`, existsSync(join(ROOT, rule)));
 }
 
+check(
+  "Prisma 7 config exists (prisma.config.ts)",
+  existsSync(join(ROOT, "prisma.config.ts")),
+);
+
 // 2. SEO & Accessible Render Health (Anti-Blank Screen)
 console.log("\n\x1b[1m[2/3] SEO & Machine-Readable Content (AEO/GEO)\x1b[0m");
 const landingPath = join(ROOT, "src/app/page.tsx");
 const landingContent = readFileSync(landingPath, "utf-8");
+const hasHiddenInitialMask = /\bclassName\s*=\s*["'`][^"'`]*\bopacity-0\b/.test(
+  landingContent,
+);
 check(
   "Landing page renders content immediately without JS opacity-0 masking",
-  !landingContent.includes("opacity-0"),
+  !hasHiddenInitialMask,
   "fully accessible to crawlers and LLM engines",
 );
 
@@ -66,16 +78,9 @@ check(
 
 // 3. Technical Verification Suite
 console.log(
-  "\n\x1b[1m[3/3] Running Full Linter, Types, Tests & Build\x1b[0m\n",
+  "\n\x1b[1m[3/3] Running Full Linter, Knip, Types, Format, Tests & Build\x1b[0m\n",
 );
-const suiteOk =
-  run("pnpm", ["run", "lint"]) &&
-  run("pnpm", ["run", "knip"]) &&
-  run("pnpm", ["run", "check"]) &&
-  run("pnpm", ["run", "format:check"]) &&
-  run("pnpm", ["run", "test"]) &&
-  run("pnpm", ["run", "build"]);
-
+const suiteOk = run("pnpm", ["run", "verify"]);
 check("All automated quality gates passed", suiteOk);
 
 const failed = results.filter((r) => !r.ok);

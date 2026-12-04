@@ -1,18 +1,12 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": [
-    "src/lib/supabase/**",
-    "src/sanity/**",
-    "src/lib/auth/**",
-    "src/lib/payments/**",
-    "src/lib/security/**"
-  ],
+  "tags": ["-public"],
+  "ignore": ["src/lib/supabase/**", "src/sanity/**", "src/lib/auth/client.ts"],
   "ignoreDependencies": [
     "@sanity/client",
     "@supabase/ssr",
     "@supabase/supabase-js",
     "groq",
-    "@polar-sh/better-auth",
-    "@polar-sh/sdk"
+    "@polar-sh/better-auth"
   ]
 }

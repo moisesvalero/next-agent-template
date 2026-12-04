@@ -1,8 +1,19 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant dark {
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    &:where(:not(.light, .light *)) {
+      @slot;
+    }
+  }
+}
 
 :root {
+  color-scheme: light dark;
   --background: #f7f7f4;
   --foreground: #171717;
   --card: #fbfbf8;
@@ -15,12 +26,41 @@
   --accent-foreground: #0b3d2e;
   --muted: #eceae4;
   --muted-foreground: #5f5f58;
+  --destructive: #b91c1c;
+  --destructive-foreground: #fef2f2;
   --border: #d8d6ce;
   --input: #d8d6ce;
   --ring: #0b7a55;
 }
 
-.dark {
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --background: #0d0d0c;
+    --foreground: #ededed;
+    --card: #141413;
+    --card-foreground: #ededed;
+    --primary: #10b981;
+    --primary-foreground: #042f22;
+    --secondary: #262624;
+    --secondary-foreground: #ededed;
+    --accent: #133a2b;
+    --accent-foreground: #d8f3e5;
+    --muted: #21211f;
+    --muted-foreground: #a1a19a;
+    --destructive: #ef4444;
+    --destructive-foreground: #1c0707;
+    --border: #2c2c28;
+    --input: #2c2c28;
+    --ring: #10b981;
+  }
+}
+
+:root.light {
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
   --background: #0d0d0c;
   --foreground: #ededed;
   --card: #141413;
@@ -33,6 +73,8 @@
   --accent-foreground: #d8f3e5;
   --muted: #21211f;
   --muted-foreground: #a1a19a;
+  --destructive: #ef4444;
+  --destructive-foreground: #1c0707;
   --border: #2c2c28;
   --input: #2c2c28;
   --ring: #10b981;
@@ -51,6 +93,8 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
